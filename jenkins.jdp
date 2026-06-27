@@ -1,0 +1,60 @@
+pipeline {
+    agent any
+    stages {
+        stage ('PULL'){
+            steps {
+                git branch: 'devops', url: 'https://github.com/jambhulkarcloudblitz-alt/CDEC-studentapp.git'
+            }
+        }
+        stage ('BUILD'){
+            steps {
+                sh '''cd backend 
+                    mvn clean package -DskipTests'''
+            }
+        }
+        
+        // stage ('TEST') {
+        //     steps {
+        //       sh '''cd backend
+        //          mvn sonar:sonar \
+        //         -Dsonar.projectKey=student.app \
+        //         -Dsonar.projectName='student.app' \
+        //         -Dsonar.host.url=http://54.198.53.208:9000 \
+        //         -Dsonar.token=sqp_d9c3af90ff5aaf001a18e04ed636b8aafe07d39c'''
+        //     }
+        // }
+
+        // stage ('TEST') {
+        //     steps {
+        //         withSonarQubeEnv(installationName: 'sonarqube' ,credentialsId: 'sonar-cred') {
+        //          sh '''cd backend
+        //           mvn sonar:sonar -Dsonar.projectKey=studentapp'''
+        //         }
+        //     }
+        // }
+
+        stage ('Test') {
+            steps {
+                withSonarQubeEnv(installationName: 'sonarqube' ,credentialsId: 'sonar-cred') {
+                    sh '''cd backend
+                  mvn sonar:sonar -Dsonar.projectKey=student.app'''
+                    }
+            }
+        }
+        stage ('Quality-Gate') {
+            steps {
+                timeout(10) {
+                        waitForQualityGate abortPipeline: true, credentialsId: 'sonar-cred'
+                    }
+                
+            }
+        }
+        
+        stage ('S3-Upload'){
+            steps {
+                sh 'aws s3 cp backend/target/student-registration-backend-0.0.1-SNAPSHOT.jar s3://student-app-3197/key'
+            }
+        }
+        
+    }
+}
